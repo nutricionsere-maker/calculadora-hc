@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Calculadora HC — Tabla 2022 (corregida unidades)</title>
+<style>
+  body{font-family:Inter, Arial, sans-serif;max-width:900px;margin:18px auto;padding:12px;background:#f6f9fc}
+  h1{color:#0b63a8}
+  .row{background:#fff;padding:12px;border-radius:8px;border:1px solid #e1e7ef;margin-bottom:10px}
+  select,input{width:100%;padding:8px;margin:6px 0;border-radius:6px;border:1px solid #cbd5e1}
+  button{background:#0ea5a4;color:#fff;padding:10px;border:0;border-radius:8px;cursor:pointer}
+  .ingredients{margin-top:12px}
+  .item{background:#f8fafc;padding:8px;border-radius:6px;margin-bottom:8px;border:1px solid #e6eef7}
+  .total{background:#eef6ff;padding:14px;border-radius:8px;margin-top:12px;border:1px solid #d6e9ff}
+  small{text-transform:none;color:#6b7280}
+</style>
+</head>
+<body>
+  <h1>Calculadora de HC — Tabla 2022 (unidades y gramos)</h1>
+  <p>Seleccioná categoría → alimento → modo (unidad / gramos) → cantidad. Agregá varios ingredientes. Datos basados en la tabla oficial. :contentReference[oaicite:3]{index=3}</p>
+
+  <div class="row" id="controls">
+    <label><strong>Categoría</strong></label>
+    <select id="categorySelect"><option value="">-- elegir --</option></select>
+
+    <label><strong>Alimento</strong></label>
+    <select id="foodSelect"><option value="">-- elegir --</option></select>
+
+    <label><strong>Modo de medida</strong></label>
+    <select id="modeSelect">
+      <option value="unidad">Medida casera / unidades</option>
+      <option value="gramos">Gramos</option>
+    </select>
+
+    <label><strong>Cantidad (ingresá número)</strong></label>
+    <input id="qtyInput" type="number" min="0" step="any" placeholder="ej. 1 ó 150">
+
+    <button id="addBtn">+ Agregar ingrediente</button>
+    <small>Nota: si la medida de referencia es '7 unidades = 22 g HC', el cálculo usa 22/7 = HC por 1 unidad.</small>
+  </div>
+
+  <div class="ingredients" id="ingredientsList"></div>
+
+  <div class="total" id="totalBox">
+    <h3>Total HC de la preparación: <span id="hcTotal">0.0</span> g</h3>
+  </div>
+
+<script>
+/* ===========================
+   BASE DE DATOS (con unidades_ref)
+   Valores extraídos de: "CONTEO TABLA HC..." (2022) provisto por la usuaria. 
+   Si ves algún dato faltante lo arreglo al toque.
+   =========================== */
+
+const DATA = {
+  "Desayuno / Merienda": [
+    {name:"Leche Cindor", g_ref:200, unidades_ref:1, unidad_label:"1 vaso (200 cc)", hc_ref:23},
+    {name:"Leche en polvo", g_ref:20, unidades_ref:1, unidad_label:"20 g (2 cdas)", hc_ref:10},
+    {name:"Leche entera/descremada", g_ref:200, unidades_ref:1, unidad_label:"1 taza (200 cc)", hc_ref:10},
+    {name:"Leche reducida en lactosa", g_ref:200, unidades_ref:1, unidad_label:"1 taza (200 cc)", hc_ref:9.4},
+    {name:"Yogur light", g_ref:200, unidades_ref:1, unidad_label:"1 pote (200 cc)", hc_ref:10},
+    {name:"Bebida de coco sin azúcar", g_ref:200, unidades_ref:1, unidad_label:"1 taza (200 cc)", hc_ref:1.6},
+    {name:"Bebida de almendras sin azúcar", g_ref:200, unidades_ref:1, unidad_label:"1 taza (200 cc)", hc_ref:1.3},
+    {name:"Bebida de arroz sin azúcar", g_ref:200, unidades_ref:1, unidad_label:"1 taza (200 cc)", hc_ref:8.2},
+
+    {name:"Pan Francés (Flauta)", g_ref:100, unidades_ref:1, unidad_label:"1 flauta (100 g)", hc_ref:60},
+    {name:"Pan Francés (Miñón)", g_ref:40, unidades_ref:1, unidad_label:"1 miñón (40 g)", hc_ref:24},
+    {name:"Pan Lactal", g_ref:50, unidades_ref:2, unidad_label:"2 rebanadas (50 g)", hc_ref:23}, // 2 rebanadas = 23 g HC
+    {name:"Galletitas (tipo agua)", g_ref:25, unidades_ref:5, unidad_label:"5 unidades (25 g)", hc_ref:21},
+    {name:"Copos de maíz (sin azúcar)", g_ref:30, unidades_ref:1, unidad_label:"1 taza (30 g)", hc_ref:25},
+    {name:"Galletitas (tipo MANÁ)", g_ref:31, unidades_ref:7, unidad_label:"7 unidades (31 g)", hc_ref:22},
+    {name:"Galletas de arroz", g_ref:30, unidades_ref:3, unidad_label:"3 unidades (30 g)", hc_ref:21},
+    {name:"Discos de arroz", g_ref:33, unidades_ref:4, unidad_label:"4 discos (33 g)", hc_ref:22},
+    {name:"Avena 1 cda colmada", g_ref:15, unidades_ref:1, unidad_label:"1 cda colmada (15 g)", hc_ref:8.25},
+    {name:"Avena 1/2 taza", g_ref:40, unidades_ref:1, unidad_label:"1/2 taza (40 g)", hc_ref:22},
+    {name:"Nesquik", g_ref:14, unidades_ref:1, unidad_label:"1 1/2 cda (14 g)", hc_ref:11},
+
+    {name:"Mermelada light", g_ref:10, unidades_ref:1, unidad_label:"1 cda postre (10 g)", hc_ref:4},
+    {name:"Dulce de leche light", g_ref:10, unidades_ref:1, unidad_label:"1 cda postre (10 g)", hc_ref:6},
+    {name:"Dulce de leche común", g_ref:10, unidades_ref:1, unidad_label:"1 cda postre (10 g)", hc_ref:6},
+    {name:"Mantequilla de maní", g_ref:20, unidades_ref:1, unidad_label:"1 cda (20 g)", hc_ref:3}
+  ],
+
+  "Frutas": [
+    {name:"Arándanos", g_ref:80, unidades_ref:1, unidad_label:"4 cdas (80 g)", hc_ref:12},
+    {name:"Banana", g_ref:150, unidades_ref:1, unidad_label:"1 mediana (150 g)", hc_ref:30},
+    {name:"Ciruela", g_ref:60, unidades_ref:1, unidad_label:"1 mediana (60 g)", hc_ref:7},
+    {name:"Cereza", g_ref:15, unidades_ref:1, unidad_label:"1 unidad (15 g)", hc_ref:1},
+    {name:"Damasco", g_ref:30, unidades_ref:1, unidad_label:"1 unidad (30 g)", hc_ref:3},
+    {name:"Durazno", g_ref:150, unidades_ref:1, unidad_label:"1 mediano (150 g)", hc_ref:16},
+    {name:"Frutilla", g_ref:15, unidades_ref:1, unidad_label:"1 unidad (15 g)", hc_ref:1},
+    {name:"Manzana", g_ref:150, unidades_ref:1, unidad_label:"1 mediana (150 g)", hc_ref:17},
+    {name:"Mandarina", g_ref:120, unidades_ref:1, unidad_label:"1 mediana (120 g)", hc_ref:11},
+    {name:"Naranja", g_ref:170, unidades_ref:1, unidad_label:"1 mediana (170 g)", hc_ref:15},
+    {name:"Pera", g_ref:150, unidades_ref:1, unidad_label:"1 mediana (150 g)", hc_ref:19},
+    {name:"Palta", g_ref:150, unidades_ref:1, unidad_label:"1 mediana (150 g)", hc_ref:2}
+  ],
+
+  "Almuerzo/Cena - Cereales y pastas": [
+    {name:"Tapa de empanada", g_ref:30, unidades_ref:1, unidad_label:"1 unidad (30 g)", hc_ref:15},
+    {name:"Empanada (carne/pollo/jyq/atún)", g_ref:80, unidades_ref:1, unidad_label:"1 unidad (80 g)", hc_ref:15},
+    {name:"Empanada humita", g_ref:80, unidades_ref:1, unidad_label:"1 unidad (80 g)", hc_ref:28},
+    {name:"Empanada acelga", g_ref:80, unidades_ref:1, unidad_label:"1 unidad (80 g)", hc_ref:20},
+    {name:"Masa de tarta (1 tapa)", g_ref:200, unidades_ref:2, unidad_label:"2 porciones (200 g)", hc_ref:23},
+    {name:"Tarta acelga (200 g)", g_ref:200, unidades_ref:2, unidad_label:"2 porciones (200 g)", hc_ref:25},
+    {name:"Tarta jamón y queso (200 g)", g_ref:200, unidades_ref:2, unidad_label:"2 porciones (200 g)", hc_ref:23},
+    {name:"Pizza a la piedra (porción 1/8)", g_ref:35, unidades_ref:1, unidad_label:"1 porción (35 g)", hc_ref:24.5},
+    {name:"Pizza tipo molde (porción 1/8)", g_ref:50, unidades_ref:1, unidad_label:"1 porción (50 g)", hc_ref:30},
+
+    {name:"Fideos 35 g crudo", g_ref:35, unidades_ref:1, unidad_label:"1/2 plato (35 g crudo)", hc_ref:24.5},
+    {name:"Fideos 70 g crudo", g_ref:70, unidades_ref:1, unidad_label:"1 plato (70 g crudo)", hc_ref:49},
+    {name:"Fideos de arroz 80 g", g_ref:80, unidades_ref:1, unidad_label:"1 plato (80 g)", hc_ref:66},
+    {name:"Fideos de vegetales 80 g", g_ref:80, unidades_ref:1, unidad_label:"1 plato (80 g)", hc_ref:56},
+    {name:"Fideos de legumbres 80 g", g_ref:80, unidades_ref:1, unidad_label:"1 plato (80 g)", hc_ref:57},
+
+    {name:"Arroz 10 g (cda cocida)", g_ref:10, unidades_ref:1, unidad_label:"1 cda (10 g crudo)", hc_ref:7},
+    {name:"Arroz 35 g crudo", g_ref:35, unidades_ref:1, unidad_label:"1/2 plato (35 g)", hc_ref:25},
+    {name:"Arroz 70 g crudo", g_ref:70, unidades_ref:1, unidad_label:"1 plato (70 g)", hc_ref:50},
+
+    {name:"Polenta 50 g", g_ref:50, unidades_ref:1, unidad_label:"1/2 taza (50 g)", hc_ref:40},
+    {name:"Ñoquis 150 g (20 un.)", g_ref:150, unidades_ref:20, unidad_label:"20 unidades (150 g)", hc_ref:37},
+    {name:"Ravioles (La Salteña) 100 g (25 un.)", g_ref:100, unidades_ref:25, unidad_label:"25 unidades (100 g)", hc_ref:48}
+  ],
+
+  "Legumbres": [
+    {name:"Arvejas 50 g", g_ref:50, unidades_ref:1, unidad_label:"1/2 taza (50 g)", hc_ref:23},
+    {name:"Garbanzos 50 g", g_ref:50, unidades_ref:1, unidad_label:"1/2 taza (50 g)", hc_ref:22},
+    {name:"Porotos blancos 50 g", g_ref:50, unidades_ref:1, unidad_label:"1/2 taza (50 g)", hc_ref:25},
+    {name:"Porotos negros 50 g", g_ref:50, unidades_ref:1, unidad_label:"1/2 taza (50 g)", hc_ref:31},
+    {name:"Lentejas 50 g", g_ref:50, unidades_ref:1, unidad_label:"1/2 taza (50 g)", hc_ref:31}
+  ],
+
+  "Vegetales - Grupo A/B/C (ejemplos)": [
+    {name:"Acelga 130 g", g_ref:130, unidades_ref:1, unidad_label:"2 1/2 tazas (130 g)", hc_ref:2.86},
+    {name:"Alcaucil 100 g", g_ref:100, unidades_ref:1, unidad_label:"1 unidad chica (100 g)", hc_ref:6.45},
+    {name:"Apio 30 g", g_ref:30, unidades_ref:1, unidad_label:"4 ramas (30 g)", hc_ref:0.41},
+    {name:"Berenjena 150 g", g_ref:150, unidades_ref:1, unidad_label:"1/2 unidad (150 g)", hc_ref:3.21},
+    {name:"Brócoli 130 g", g_ref:130, unidades_ref:1, unidad_label:"1 taza (130 g)", hc_ref:3.77},
+    {name:"Coliflor 130 g", g_ref:130, unidades_ref:1, unidad_label:"1 taza (130 g)", hc_ref:3.77},
+    {name:"Espinaca 50 g", g_ref:50, unidades_ref:1, unidad_label:"1 plato (50 g)", hc_ref:0.71},
+    {name:"Lechuga 50 g", g_ref:50, unidades_ref:1, unidad_label:"1 plato (50 g)", hc_ref:0.8},
+    {name:"Pepino 100 g", g_ref:100, unidades_ref:1, unidad_label:"1 unidad chica (100 g)", hc_ref:2},
+    {name:"Morrón 90 g", g_ref:90, unidades_ref:1, unidad_label:"1 unidad chica (90 g)", hc_ref:3.6},
+    {name:"Tomate 150 g", g_ref:150, unidades_ref:1, unidad_label:"1 mediano (150 g)", hc_ref:4.3},
+    {name:"Puerro 75 g", g_ref:75, unidades_ref:1, unidad_label:"1 unidad (75 g)", hc_ref:4.75},
+    {name:"Cebolla 120 g", g_ref:120, unidades_ref:1, unidad_label:"1 mediana (120 g)", hc_ref:2.6},
+    {name:"Zanahoria 100 g", g_ref:100, unidades_ref:1, unidad_label:"1 unidad (100 g)", hc_ref:8},
+    {name:"Zapallo 200 g", g_ref:200, unidades_ref:1, unidad_label:"1 taza (200 g)", hc_ref:16},
+    {name:"Papa 100 g", g_ref:100, unidades_ref:1, unidad_label:"1 chica (100 g)", hc_ref:20},
+    {name:"Papa 150 g", g_ref:150, unidades_ref:1, unidad_label:"1 mediana (150 g)", hc_ref:30},
+    {name:"Papa 200 g", g_ref:200, unidades_ref:1, unidad_label:"1 grande (200 g)", hc_ref:40}
+  ],
+
+  "Carnes y preparados": [
+    {name:"Milanesa 150 g", g_ref:150, unidades_ref:1, unidad_label:"1 unidad (150 g)", hc_ref:15},
+    {name:"Salchicha 40 g", g_ref:40, unidades_ref:1, unidad_label:"1 unidad (40 g)", hc_ref:3},
+    {name:"Nuggets de pollo 75 g (4 un.)", g_ref:75, unidades_ref:4, unidad_label:"4 unidades (75 g)", hc_ref:12.6}
+  ]
+};
+
+/* =========================================================
+   Lógica UI + Cálculo:
+   - Si modo = "gramos": HC = (hc_ref / g_ref) * qty
+   - Si modo = "unidad": HC por unidad = hc_ref / unidades_ref -> HC = unidad_hc * qty
+   Nota: unidades_ref debe estar presente (>=1). Si unidades_ref = 1 es 1 unidad = hc_ref.
+   ========================================================= */
+
+const categorySelect = document.getElementById('categorySelect');
+const foodSelect = document.getElementById('foodSelect');
+const modeSelect = document.getElementById('modeSelect');
+const qtyInput = document.getElementById('qtyInput');
+const addBtn = document.getElementById('addBtn');
+const ingredientsList = document.getElementById('ingredientsList');
+const hcTotalEl = document.getElementById('hcTotal');
+
+// llenar categorías
+Object.keys(DATA).forEach(cat => {
+  const opt = document.createElement('option');
+  opt.value = cat; opt.textContent = cat;
+  categorySelect.appendChild(opt);
+});
+
+let ingredients = [];
+
+categorySelect.onchange = () => {
+  const cat = categorySelect.value;
+  foodSelect.innerHTML = '<option value="">-- elegir --</option>';
+  if(!cat) return;
+  DATA[cat].forEach((f,i) => {
+    const opt = document.createElement('option');
+    opt.value = `${cat}||${i}`;
+    opt.textContent = `${f.name} — ${f.unidad_label} — ${f.hc_ref} g HC`;
+    foodSelect.appendChild(opt);
+  });
+};
+
+addBtn.onclick = () => {
+  const sel = foodSelect.value;
+  const qty = parseFloat(qtyInput.value);
+  const mode = modeSelect.value;
+  if(!sel || !qty || qty<=0) {
+    alert('Completá categoría, alimento y cantidad (>0).');
+    return;
+  }
+  const [cat, idx] = sel.split('||');
+  const food = DATA[cat][parseInt(idx,10)];
+
+  let hcCalc = 0;
+  if(mode === 'gramos') {
+    // protección: si g_ref inexistente, abortar
+    if(!food.g_ref || food.g_ref <= 0) {
+      alert('Este alimento no tiene referencia en gramos definida.');
+      return;
+    }
+    hcCalc = (food.hc_ref / food.g_ref) * qty;
+  } else {
+    // modo unidad: usar unidades_ref
+    const unidadesRef = (food.unidades_ref && food.unidades_ref>0) ? food.unidades_ref : 1;
+    const hcPorUnaUnidad = food.hc_ref / unidadesRef;
+    hcCalc = hcPorUnaUnidad * qty;
+  }
+
+  const item = {
+    cat, name: food.name, mode, qty, hc: Number(hcCalc.toFixed(2)), unidad_label: food.unidad_label, ref: food.hc_ref + ' g HC'
+  };
+  ingredients.push(item);
+  renderIngredients();
+  calcTotal();
+  // limpiar cantidad
+  qtyInput.value = '';
+};
+
+function renderIngredients(){
+  ingredientsList.innerHTML = '';
+  ingredients.forEach((it, i) => {
+    const div = document.createElement('div');
+    div.className = 'item';
+    div.innerHTML = `
+      <strong>${it.name}</strong> <small>(${it.unidad_label}, ref ${it.ref})</small>
+      <div>Cantidad: <strong>${it.qty}</strong> ${it.mode==='gramos' ? 'g' : 'unidad/es'}</div>
+      <div>HC calculados: <strong>${it.hc} g</strong></div>
+      <button onclick="removeIngredient(${i})" style="margin-top:8px;background:#ef4444;color:#fff;padding:6px;border-radius:6px;border:0;cursor:pointer">Eliminar</button>
+    `;
+    ingredientsList.appendChild(div);
+  });
+}
+
+function removeIngredient(i){
+  ingredients.splice(i,1);
+  renderIngredients();
+  calcTotal();
+}
+
+function calcTotal(){
+  const sum = ingredients.reduce((acc, it) => acc + Number(it.hc || 0), 0);
+  hcTotalEl.textContent = sum.toFixed(1);
+}
+
+/* Exponer para botones inline */
+window.removeIngredient = removeIngredient;
+
+</script>
+</body>
+</html>
